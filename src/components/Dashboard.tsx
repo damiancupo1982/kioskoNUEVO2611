@@ -11,8 +11,9 @@ import Compras from './Compras';
 import Socios from './Socios';
 import CuentaCorriente from './CuentaCorriente';
 import Reservas from './reservas/Reservas';
+import Profesores from './Profesores';
 
-type View = 'ventas' | 'stock' | 'caja' | 'cuentacorriente' | 'movimientos' | 'reportes' | 'configuracion' | 'compras' | 'socios' | 'reservas';
+type View = 'ventas' | 'stock' | 'caja' | 'cuentacorriente' | 'movimientos' | 'reportes' | 'configuracion' | 'compras' | 'socios' | 'reservas' | 'profesores';
 
 interface DashboardProps {
   shift: Shift | null;
@@ -208,6 +209,7 @@ export default function Dashboard({ shift, onCloseShift }: DashboardProps) {
     { id: 'caja' as View, label: 'Caja', icon: Wallet, color: 'from-slate-500 to-slate-600' },
     { id: 'cuentacorriente' as View, label: 'Cta. Corriente', icon: BookOpen, color: 'from-amber-500 to-orange-600' },
     { id: 'reservas' as View, label: 'Reservas', icon: CalendarDays, color: 'from-sky-500 to-blue-600' },
+    { id: 'profesores' as View, label: 'Profesores', icon: UserCheck, color: 'from-cyan-500 to-sky-600' },
     { id: 'reportes' as View, label: 'Reportes', icon: BarChart3, color: 'from-orange-500 to-red-600' },
     { id: 'socios' as View, label: 'Socios', icon: UserCheck, color: 'from-teal-500 to-emerald-600' },
     { id: 'configuracion' as View, label: 'Configuración', icon: Settings, color: 'from-gray-500 to-slate-600' },
@@ -381,6 +383,7 @@ export default function Dashboard({ shift, onCloseShift }: DashboardProps) {
                 {currentView === 'reportes' && <Reportes />}
                 {currentView === 'socios' && <Socios />}
                 {currentView === 'reservas' && <Reservas shift={shift} />}
+                {currentView === 'profesores' && <Profesores shift={shift} />}
                 {currentView === 'configuracion' && <Configuracion />}
               </div>
             </div>

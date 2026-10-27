@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { supabase, Product, Sale } from '../lib/supabase';
-import { Search, Plus, Edit2, Trash2, AlertTriangle, TrendingDown, TrendingUp, ArrowUpDown } from 'lucide-react';
+import { supabase, Product } from '../lib/supabase';
+import { Search, Plus, Edit2, Trash2, AlertTriangle, TrendingDown } from 'lucide-react';
 
 const PREDEFINED_CATEGORIES = ['Bebida', 'Comida', 'Artículos de Deporte'];
 
@@ -24,7 +24,8 @@ export default function Stock() {
     price: '',
     cost: '',
     stock: '',
-    min_stock: ''
+    min_stock: '',
+    requires_professor: false
   });
 
   // Categoría seleccionada (predefinida o "nueva")
@@ -71,8 +72,8 @@ export default function Stock() {
 
     const salesByProduct: { [key: string]: number } = {};
 
-    salesData?.forEach((sale: Sale) => {
-      sale.items?.forEach((item) => {
+    salesData?.forEach((sale) => {
+      (sale.items || []).forEach((item: { product_id: string; quantity: number }) => {
         if (!salesByProduct[item.product_id]) {
           salesByProduct[item.product_id] = 0;
         }
@@ -160,6 +161,7 @@ export default function Stock() {
       cost: parseFloat(formData.cost) || 0,
       stock: newStock,
       min_stock: parseInt(formData.min_stock) || 0,
+      requires_professor: formData.requires_professor,
       active: true,
       updated_at: new Date().toISOString()
     };
@@ -223,7 +225,8 @@ export default function Stock() {
       price: product.price.toString(),
       cost: product.cost.toString(),
       stock: product.stock.toString(),
-      min_stock: product.min_stock.toString()
+      min_stock: product.min_stock.toString(),
+      requires_professor: product.requires_professor
     });
     setCategoryOption(option);
     setCustomCategory(custom);
@@ -243,7 +246,8 @@ export default function Stock() {
       price: '',
       cost: '',
       stock: '',
-      min_stock: ''
+      min_stock: '',
+      requires_professor: false
     });
     setCategoryOption('');
     setCustomCategory('');
@@ -272,13 +276,14 @@ export default function Stock() {
       switch (sortBy) {
         case 'alphabetical':
           return a.name.localeCompare(b.name);
-        case 'category':
+        case 'category': {
           const catA = a.category || '';
           const catB = b.category || '';
           if (catA === catB) {
             return a.name.localeCompare(b.name);
           }
           return catA.localeCompare(catB);
+        }
         case 'stock-status': {
           const statusOrder = { none: 0, low: 1, medium: 2, high: 3 };
           const statusA = getStockStatus(a);
@@ -591,6 +596,11 @@ export default function Stock() {
                   />
                 </div>
               </div>
+
+              <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                <input type="checkbox" checked={formData.requires_professor} onChange={(e) => setFormData({ ...formData, requires_professor: e.target.checked })} />
+                Producto de clase: requiere profesor
+              </label>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>

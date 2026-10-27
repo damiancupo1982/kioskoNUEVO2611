@@ -105,7 +105,7 @@ export default function InventoryMovements() {
 
   const filteredMovements = getFilteredMovements();
   const categories = Array.from(new Set(products.map(p => p.category).filter(Boolean)));
-  const providers = Array.from(new Set(movements.filter(m => m.provider_name).map(m => m.provider_name)));
+  const providers = Array.from(new Set(movements.map(m => m.provider_name).filter((provider): provider is string => !!provider)));
 
   const stats = {
     totalIncome: filteredMovements

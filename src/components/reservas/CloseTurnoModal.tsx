@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CreditCard, Loader2, X } from 'lucide-react';
-import { CourtSession, SaleItem, Shift } from '../../lib/supabase';
+import { CourtSession, Professor, SaleItem, Shift, supabase } from '../../lib/supabase';
 import { EMPTY_PAYMENTS, PaymentAmounts, preparePayments, processSale } from '../../lib/processSale';
 import PaymentFields from '../PaymentFields';
 import { courtLabel, money } from './reservasUtils';
@@ -14,8 +14,14 @@ interface CloseTurnoModalProps {
 }
 
 export default function CloseTurnoModal({ session, items, shift, onClose, onPaid }: CloseTurnoModalProps) {
-  const total = items.reduce((s, i) => s + i.subtotal, 0);
+  const [saleItems, setSaleItems] = useState<SaleItem[]>(items);
+  const [professors, setProfessors] = useState<Professor[]>([]);
+  const total = saleItems.reduce((s, i) => s + i.subtotal, 0);
   const [amounts, setAmounts] = useState<PaymentAmounts>({ ...EMPTY_PAYMENTS, efectivo: total });
+
+  useEffect(() => {
+    supabase.from('professors').select('*').eq('active', true).order('name').then(({ data }) => setProfessors((data as Professor[]) || []));
+  }, []);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState('');
 
@@ -24,6 +30,9 @@ export default function CloseTurnoModal({ session, items, shift, onClose, onPaid
     setError('');
     const prepared = preparePayments(amounts, total, session.titular_name, session.titular_lot);
     if ('error' in prepared) return setError(prepared.error);
+
+    const missingProfessor = saleItems.find((item) => item.requires_professor && !item.professor_id);
+    if (missingProfessor) return setError(`Seleccione un profesor para ${missingProfessor.product_name}.`);
 
     if (
       amounts.cuenta_corriente > 0.009 &&
@@ -35,7 +44,7 @@ export default function CloseTurnoModal({ session, items, shift, onClose, onPaid
     setProcessing(true);
     const result = await processSale({
       shift,
-      items,
+      items: saleItems,
       payments: prepared.payments,
       customerName: session.titular_name,
       customerLot: session.titular_lot,
@@ -62,6 +71,22 @@ export default function CloseTurnoModal({ session, items, shift, onClose, onPaid
         </div>
 
         <div className="p-6 space-y-4 overflow-y-auto">
+          {saleItems.filter((item) => item.requires_professor).map((item) => (
+            <div key={item.product_id} className="rounded-xl border-2 border-cyan-200 bg-cyan-50 p-3">
+              <label className="block text-xs font-bold uppercase text-cyan-800 mb-1">Profesor · {item.product_name}</label>
+              <select
+                value={item.professor_id ?? ''}
+                onChange={(e) => {
+                  const professor = professors.find((p) => p.id === e.target.value);
+                  setSaleItems((current) => current.map((line) => line.product_id === item.product_id ? { ...line, professor_id: professor?.id ?? null, professor_name: professor?.name ?? '' } : line));
+                }}
+                className="w-full px-3 py-2 border border-cyan-300 rounded-lg bg-white text-sm"
+              >
+                <option value="">Seleccionar profesor...</option>
+                {professors.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </div>
+          ))}
           <PaymentFields
             amounts={amounts}
             onChange={(method, amount) => setAmounts((prev) => ({ ...prev, [method]: amount }))}

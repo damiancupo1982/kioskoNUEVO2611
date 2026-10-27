@@ -75,6 +75,7 @@ export default function TurnoView({ sessionId, shift, onBack, onClosed }: TurnoV
     const map = new Map<string, SaleItem>();
     for (const i of items) {
       const price = Number(i.price);
+      const product = products.find((p) => p.id === i.product_id);
       const key = `${i.kind}|${i.product_id}|${price}`;
       const prev = map.get(key);
       map.set(key, {
@@ -83,10 +84,13 @@ export default function TurnoView({ sessionId, shift, onBack, onClosed }: TurnoV
         price,
         quantity: (prev?.quantity ?? 0) + i.quantity,
         subtotal: (prev?.subtotal ?? 0) + price * i.quantity,
+        requires_professor: product?.requires_professor ?? false,
+        professor_id: product?.requires_professor ? session?.professor_id ?? null : null,
+        professor_name: product?.requires_professor ? session?.professor_name ?? '' : '',
       });
     }
     return Array.from(map.values());
-  }, [items]);
+  }, [items, products, session?.professor_id, session?.professor_name]);
 
   const withBusy = async (fn: () => Promise<void>) => {
     if (busy) return;

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { supabase, Product, SaleItem, Shift, CustomerAccount } from '../lib/supabase';
+import { supabase, Product, SaleItem, Shift, CustomerAccount, Professor } from '../lib/supabase';
 import { Search, Minus, Plus, Trash2, ShoppingCart, CreditCard, AlertCircle } from 'lucide-react';
 
 interface VentasProps {
@@ -8,6 +8,7 @@ interface VentasProps {
 
 export default function Ventas({ shift }: VentasProps) {
   const [products, setProducts] = useState<Product[]>([]);
+  const [professors, setProfessors] = useState<Professor[]>([]);
   const [cart, setCart] = useState<SaleItem[]>([]);
   const [search, setSearch] = useState('');
 
@@ -29,6 +30,7 @@ export default function Ventas({ shift }: VentasProps) {
 
   useEffect(() => {
     loadProducts();
+    loadProfessors();
     checkOldDebts();
   }, []);
 
@@ -64,6 +66,11 @@ export default function Ventas({ shift }: VentasProps) {
     setProducts(data || []);
   };
 
+  const loadProfessors = async () => {
+    const { data } = await supabase.from('professors').select('*').eq('active', true).order('name');
+    setProfessors((data as Professor[]) || []);
+  };
+
   const addToCart = (product: Product) => {
     const existing = cart.find((i) => i.product_id === product.id);
     if (existing) {
@@ -77,6 +84,7 @@ export default function Ventas({ shift }: VentasProps) {
                 ...i,
                 quantity: i.quantity + 1,
                 subtotal: (i.quantity + 1) * i.price,
+                requires_professor: product.requires_professor,
               }
             : i
         )
@@ -90,6 +98,9 @@ export default function Ventas({ shift }: VentasProps) {
           quantity: 1,
           price: product.price,
           subtotal: product.price,
+          requires_professor: product.requires_professor,
+          professor_id: null,
+          professor_name: '',
         },
       ]);
     }
@@ -129,6 +140,8 @@ export default function Ventas({ shift }: VentasProps) {
     if (!cart.length || !shift) {
       return alert('Carrito vacío o sin turno activo');
     }
+    const missingProfessor = cart.find((item) => item.requires_professor && !item.professor_id);
+    if (missingProfessor) return alert(`Seleccione un profesor para ${missingProfessor.product_name}.`);
 
     // Armar lista de pagos en base a los montos
     let payments = [
@@ -279,7 +292,7 @@ export default function Ventas({ shift }: VentasProps) {
       const trimmedName = customerName.trim();
       const trimmedLot = customerLot.trim();
 
-      const { data: existingAccount, error: findError } = await supabase
+      const { data: existingAccount } = await supabase
         .from('customer_accounts')
         .select('*')
         .eq('customer_name', trimmedName)
@@ -553,6 +566,19 @@ export default function Ventas({ shift }: VentasProps) {
                     ${item.subtotal.toFixed(2)}
                   </span>
                 </div>
+                {item.requires_professor && (
+                  <select
+                    value={item.professor_id ?? ''}
+                    onChange={(e) => {
+                      const professor = professors.find((p) => p.id === e.target.value);
+                      setCart(cart.map((current) => current.product_id === item.product_id ? { ...current, professor_id: professor?.id ?? null, professor_name: professor?.name ?? '' } : current));
+                    }}
+                    className="w-full mt-2 px-2 py-2 border-2 border-cyan-200 rounded-lg text-xs bg-white"
+                  >
+                    <option value="">Seleccionar profesor...</option>
+                    {professors.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                )}
               </div>
             ))}
           </div>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CalendarPlus, GraduationCap, Loader2, PlayCircle, Save, Trophy, Wrench, X, XCircle } from 'lucide-react';
-import { supabase, CourtPlayer, CourtReservation } from '../../lib/supabase';
+import { supabase, CourtPlayer, CourtReservation, Professor } from '../../lib/supabase';
 import LotPersonInput from './LotPersonInput';
 import {
   COURTS,
@@ -67,11 +67,18 @@ export default function EventModal({
     is_socio: false,
   });
   const [title, setTitle] = useState(event?.title ?? '');
+  const [professors, setProfessors] = useState<Professor[]>([]);
+  const [professorId, setProfessorId] = useState(event?.professor_id ?? '');
   const [professor, setProfessor] = useState(event?.professor ?? '');
   const [student, setStudent] = useState(event?.student ?? '');
   const [notes, setNotes] = useState(event?.notes ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (type !== 'clase') return;
+    supabase.from('professors').select('*').eq('active', true).order('name').then(({ data }) => setProfessors((data as Professor[]) || []));
+  }, [type]);
 
   useEffect(() => {
     if (!event || !multiCourt) return;
@@ -104,6 +111,7 @@ export default function EventModal({
     if (minutesOf(end) <= minutesOf(start)) return setError('La hora "hasta" debe ser posterior a la hora "desde".');
     if (type === 'reserva' && !titular.name.trim()) return setError('Ingrese el nombre del titular.');
     if (type === 'torneo' && !title.trim()) return setError('Ingrese el nombre del torneo.');
+    if (type === 'clase' && !professorId) return setError('Seleccione un profesor activo.');
     setSaving(true);
     const { error: rpcError } = await supabase.rpc('save_court_event', {
       p_group_id: event?.event_group ?? null,
@@ -112,11 +120,12 @@ export default function EventModal({
       p_date: date,
       p_start: start,
       p_end: end,
-      p_titular_name: type === 'reserva' ? titular.name : '',
+      p_titular_name: type === 'reserva' ? titular.name : type === 'clase' ? (student.trim() || `Clase - ${professors.find((p) => p.id === professorId)?.name ?? professor}`) : '',
       p_titular_lot: type === 'reserva' ? titular.lot : '',
       p_title: multiCourt ? title : '',
-      p_professor: type === 'clase' ? professor : '',
+      p_professor: type === 'clase' ? (professors.find((p) => p.id === professorId)?.name ?? professor) : '',
       p_student: type === 'clase' ? student : '',
+      p_professor_id: type === 'clase' ? professorId : null,
       p_notes: notes,
       p_user: userName,
     });
@@ -205,8 +214,11 @@ export default function EventModal({
           {type === 'clase' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className={labelClass}>Profesor (opcional)</label>
-                <input value={professor} disabled={!editable} onChange={(e) => setProfessor(e.target.value)} className={inputClass} />
+                <label className={labelClass}>Profesor obligatorio</label>
+                <select value={professorId} disabled={!editable} onChange={(e) => { setProfessorId(e.target.value); setProfessor(professors.find((p) => p.id === e.target.value)?.name ?? ''); }} className={inputClass}>
+                  <option value="">Seleccionar profesor...</option>
+                  {professors.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.commission_rate}%</option>)}
+                </select>
               </div>
               <div>
                 <label className={labelClass}>Alumno o grupo (opcional)</label>
@@ -237,7 +249,7 @@ export default function EventModal({
         </div>
 
         <div className="px-6 py-4 border-t border-slate-100 space-y-2">
-          {isEdit && editable && type === 'reserva' && onOpenCourt && (
+          {isEdit && editable && (type === 'reserva' || type === 'clase') && onOpenCourt && (
             <button
               onClick={() => onOpenCourt(event!)}
               disabled={saving}
