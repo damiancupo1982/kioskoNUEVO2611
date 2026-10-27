@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Clock, Loader2, Lock, Minus, Plus, Search, Trash2, UserPlus, Users, UserX } from 'lucide-react';
-import { supabase, CourtSession, CourtSessionItem, Product, SaleItem, Shift } from '../../lib/supabase';
+import { supabase, CourtSession, CourtSessionItem, Product, Professor, SaleItem, Shift } from '../../lib/supabase';
 import CloseTurnoModal from './CloseTurnoModal';
 import GuestChargeRow from './GuestChargeRow';
 import OpenCourtModal from './OpenCourtModal';
@@ -17,6 +17,9 @@ export default function TurnoView({ sessionId, shift, onBack, onClosed }: TurnoV
   const [session, setSession] = useState<CourtSession | null>(null);
   const [items, setItems] = useState<CourtSessionItem[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [professors, setProfessors] = useState<Professor[]>([]);
+  const [priceInputs, setPriceInputs] = useState<Record<string, string>>({});
+  const [selectedProfessors, setSelectedProfessors] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -51,6 +54,12 @@ export default function TurnoView({ sessionId, shift, onBack, onClosed }: TurnoV
     loadSession();
     loadItems();
     loadProducts();
+    supabase
+      .from('professors')
+      .select('*')
+      .eq('active', true)
+      .order('name')
+      .then(({ data }) => setProfessors((data as Professor[]) || []));
     const timer = setInterval(() => setTick((t) => t + 1), 30000);
     return () => clearInterval(timer);
   }, [loadSession, loadItems, loadProducts]);
@@ -71,26 +80,26 @@ export default function TurnoView({ sessionId, shift, onBack, onClosed }: TurnoV
     [products, search]
   );
 
-  const saleItems: SaleItem[] = useMemo(() => {
-    const map = new Map<string, SaleItem>();
-    for (const i of items) {
-      const price = Number(i.price);
-      const product = products.find((p) => p.id === i.product_id);
-      const key = `${i.kind}|${i.product_id}|${price}`;
-      const prev = map.get(key);
-      map.set(key, {
-        product_id: i.product_id ?? '',
-        product_name: i.product_name,
-        price,
-        quantity: (prev?.quantity ?? 0) + i.quantity,
-        subtotal: (prev?.subtotal ?? 0) + price * i.quantity,
-        requires_professor: product?.requires_professor ?? false,
-        professor_id: product?.requires_professor ? session?.professor_id ?? null : null,
-        professor_name: product?.requires_professor ? session?.professor_name ?? '' : '',
-      });
-    }
-    return Array.from(map.values());
-  }, [items, products, session?.professor_id, session?.professor_name]);
+  const saleItems: SaleItem[] = useMemo(
+    () =>
+      items.map((item) => {
+        const price = Number(item.price);
+        const product = products.find((p) => p.id === item.product_id);
+        const professorId = selectedProfessors[item.id] ?? session?.professor_id ?? null;
+        const professor = professors.find((p) => p.id === professorId);
+        return {
+          product_id: item.product_id ?? '',
+          product_name: item.product_name,
+          price,
+          quantity: item.quantity,
+          subtotal: price * item.quantity,
+          requires_professor: product?.requires_professor ?? false,
+          professor_id: product?.requires_professor ? professorId : null,
+          professor_name: product?.requires_professor ? professor?.name ?? session?.professor_name ?? '' : '',
+        };
+      }),
+    [items, products, professors, selectedProfessors, session?.professor_id, session?.professor_name]
+  );
 
   const withBusy = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -132,6 +141,23 @@ export default function TurnoView({ sessionId, shift, onBack, onClosed }: TurnoV
           ? await supabase.from('court_session_items').delete().eq('id', item.id)
           : await supabase.from('court_session_items').update({ quantity: qty }).eq('id', item.id);
       if (error) alert('No se pudo modificar el consumo.');
+      await loadItems();
+    });
+
+  const updateProductPrice = (item: CourtSessionItem, rawPrice: string) =>
+    withBusy(async () => {
+      const price = Number(rawPrice.replace(',', '.'));
+      if (!Number.isFinite(price) || price < 0) {
+        setPriceInputs((current) => ({ ...current, [item.id]: String(item.price) }));
+        return;
+      }
+      if (price === Number(item.price)) return;
+      const { error } = await supabase.from('court_session_items').update({ price }).eq('id', item.id);
+      if (error) {
+        alert('No se pudo actualizar el precio.');
+        setPriceInputs((current) => ({ ...current, [item.id]: String(item.price) }));
+        return;
+      }
       await loadItems();
     });
 
@@ -326,44 +352,78 @@ export default function TurnoView({ sessionId, shift, onBack, onClosed }: TurnoV
                 onSet={setGuestCharge}
               />
             )}
-            {productItems.map((item) => (
-              <div key={item.id} className="rounded-xl border border-slate-200 p-3">
-                <div className="flex justify-between gap-2 text-sm">
-                  <span className="font-semibold text-slate-800">
-                    {item.product_name} x{item.quantity}
-                  </span>
-                  <span className="font-bold text-slate-800">{money(Number(item.price) * item.quantity)}</span>
-                </div>
-                {isOpen && (
-                  <div className="flex items-center justify-between mt-2">
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => changeQty(item, item.quantity - 1)}
-                        disabled={busy}
-                        className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center"
-                      >
-                        <Minus size={14} />
-                      </button>
-                      <span className="w-6 text-center font-bold">{item.quantity}</span>
-                      <button
-                        onClick={() => changeQty(item, item.quantity + 1)}
-                        disabled={busy}
-                        className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center"
-                      >
-                        <Plus size={14} />
-                      </button>
-                    </div>
-                    <button
-                      onClick={() => changeQty(item, 0)}
-                      disabled={busy}
-                      className="p-2 rounded-lg text-red-500 hover:bg-red-50"
-                    >
-                      <Trash2 size={16} />
-                    </button>
+            {productItems.map((item) => {
+              const product = products.find((p) => p.id === item.product_id);
+              const requiresProfessor = product?.requires_professor ?? false;
+              const professorId = selectedProfessors[item.id] ?? session.professor_id ?? '';
+              return (
+                <div key={item.id} className="rounded-xl border border-slate-200 p-3">
+                  <div className="flex justify-between gap-2 text-sm">
+                    <span className="font-semibold text-slate-800">
+                      {item.product_name} x{item.quantity}
+                    </span>
+                    <span className="font-bold text-slate-800">{money(Number(item.price) * item.quantity)}</span>
                   </div>
-                )}
-              </div>
-            ))}
+                  {isOpen && requiresProfessor && (
+                    <div className="mt-2 rounded-lg border border-cyan-200 bg-cyan-50 p-2">
+                      <label className="block text-[11px] font-bold uppercase text-cyan-800 mb-1">Profesor de la clase *</label>
+                      <select
+                        value={professorId}
+                        onChange={(e) => setSelectedProfessors((current) => ({ ...current, [item.id]: e.target.value }))}
+                        className="w-full px-2.5 py-2 border border-cyan-300 rounded-lg bg-white text-sm"
+                      >
+                        <option value="">Seleccionar profesor *</option>
+                        {professors.map((professor) => (
+                          <option key={professor.id} value={professor.id}>{professor.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  {isOpen && (
+                    <div className="flex items-center justify-between gap-2 mt-2">
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => changeQty(item, item.quantity - 1)}
+                          disabled={busy}
+                          className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center"
+                        >
+                          <Minus size={14} />
+                        </button>
+                        <span className="w-6 text-center font-bold">{item.quantity}</span>
+                        <button
+                          onClick={() => changeQty(item, item.quantity + 1)}
+                          disabled={busy}
+                          className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center"
+                        >
+                          <Plus size={14} />
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-xs text-slate-600">$</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={priceInputs[item.id] ?? String(item.price)}
+                          disabled={busy}
+                          onChange={(e) => setPriceInputs((current) => ({ ...current, [item.id]: e.target.value }))}
+                          onBlur={() => updateProductPrice(item, priceInputs[item.id] ?? String(item.price))}
+                          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                          className="w-24 px-2 py-1 text-sm border-2 border-slate-200 rounded-lg text-right bg-white focus:ring-2 focus:ring-emerald-400"
+                        />
+                        <button
+                          onClick={() => changeQty(item, 0)}
+                          disabled={busy}
+                          className="p-2 rounded-lg text-red-500 hover:bg-red-50"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
           {isOpen && !guestItem && (
             <button
