@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CalendarCheck, Clock, Loader2, Receipt, ShoppingBag, Users, X } from 'lucide-react';
-import { supabase, CourtReservation, CourtSession, CourtSessionItem } from '../../lib/supabase';
+import { CalendarCheck, Clock, CreditCard, Loader2, Receipt, ShoppingBag, Users, X } from 'lucide-react';
+import { supabase, CourtReservation, CourtSession, CourtSessionItem, Shift } from '../../lib/supabase';
 import { PAYMENT_LABELS, Payment } from '../../lib/processSale';
 import { EVENT_META, courtLabel, formatClock, formatDateTime, formatDuration, formatTime, money } from './reservasUtils';
 
@@ -24,9 +24,10 @@ interface Detail {
 
 const sectionTitle = 'flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500 mb-3';
 
-export default function TurnoDetailModal({ sessionId, onClose }: { sessionId: string; onClose: () => void }) {
+export default function TurnoDetailModal({ sessionId, shift, onClose, onReopened }: { sessionId: string; shift: Shift | null; onClose: () => void; onReopened?: () => void }) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState('');
+  const [reopening, setReopening] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -76,6 +77,21 @@ export default function TurnoDetailModal({ sessionId, onClose }: { sessionId: st
   const classProfessor = s?.professor_name || reservation?.professor || 'Sin registrar';
   const classStudent = reservation?.student || s?.players.map((p) => p.name).filter(Boolean).join(' · ') || 'Sin registrar';
   const statusMeta = isClass ? (s?.status === 'abierta' ? EVENT_META.clase_en_juego : EVENT_META.clase_jugada) : EVENT_META.jugado;
+  const canReopen = !!s && s.status === 'cerrada' && !s.sale_id;
+
+  const reopen = async () => {
+    if (!s || !shift) return;
+    if (!window.confirm('Este turno se cerró sin cobrar. Se va a reabrir para que pueda cargar consumos y cobrarlo desde la agenda. ¿Continuar?')) return;
+    setReopening(true); setError('');
+    const { error: rpcError } = await supabase.rpc('reopen_court_session', { p_session_id: s.id, p_user: shift.user_name });
+    setReopening(false);
+    if (rpcError) {
+      console.error('Error reabriendo turno', rpcError);
+      setError('No se pudo reabrir el turno. Intente nuevamente.');
+      return;
+    }
+    onReopened?.();
+  };
 
   return (
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={onClose}>
@@ -227,6 +243,19 @@ export default function TurnoDetailModal({ sessionId, onClose }: { sessionId: st
               <p className="mt-2 text-xs text-slate-400">
                 Abrió: {s.opened_by || '-'} · Cerró: {s.closed_by || '-'}
               </p>
+              {canReopen && (
+                <div className="mt-3 rounded-xl bg-amber-50 border border-amber-200 p-3">
+                  <p className="text-sm text-amber-800 mb-2">Este turno quedó cerrado sin cobrar. Reábralo para cargar consumos y cobrarlo.</p>
+                  <button
+                    onClick={reopen}
+                    disabled={reopening || !shift}
+                    className="flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 disabled:bg-slate-300 text-white text-sm font-bold"
+                  >
+                    {reopening ? <Loader2 size={16} className="animate-spin" /> : <CreditCard size={16} />}
+                    Reabrir turno para cobrar
+                  </button>
+                </div>
+              )}
             </section>
           </div>
         )}

@@ -163,6 +163,7 @@ export default function Reservas({ shift }: { shift: Shift | null }) {
           onEdit={(event) => setEventDraft({ type: event.event_type, court: event.court, event })}
           onOpenTurno={setTurnoId}
           onCreate={(type, court, date, time) => setEventDraft({ type, court, date, time })}
+          shift={shift}
         />
       )}
 

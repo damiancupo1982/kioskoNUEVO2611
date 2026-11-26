@@ -61,6 +61,7 @@ export default function Ventas({ shift }: VentasProps) {
       .from('products')
       .select('*')
       .eq('active', true)
+      .eq('requires_professor', false)
       .gt('stock', 0);
 
     setProducts(data || []);

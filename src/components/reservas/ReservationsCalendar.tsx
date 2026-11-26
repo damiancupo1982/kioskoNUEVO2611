@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarPlus, ChevronLeft, ChevronRight, GraduationCap, Lock, Trophy, Wrench } from 'lucide-react';
-import { supabase, CourtReservation, CourtSession } from '../../lib/supabase';
+import { supabase, CourtReservation, CourtSession, Shift } from '../../lib/supabase';
 import AgendaTimeline, { AgendaBlock, AgendaColumn } from './AgendaTimeline';
 import TurnoDetailModal from './TurnoDetailModal';
 import {
@@ -28,6 +28,7 @@ interface ReservationsCalendarProps {
   refreshKey: number;
   onEdit: (event: CourtReservation) => void;
   onOpenTurno: (sessionId: string) => void;
+  shift: Shift | null;
   onCreate: (type: EventType, court: number, date: string, time?: string) => void;
 }
 
@@ -93,7 +94,7 @@ const buildBlocks = (events: CourtReservation[], sessions: CourtSession[]): Agen
   return blocks.sort((a, b) => a.startMin - b.startMin);
 };
 
-export default function ReservationsCalendar({ refreshKey, onEdit, onOpenTurno, onCreate }: ReservationsCalendarProps) {
+export default function ReservationsCalendar({ refreshKey, onEdit, onOpenTurno, onCreate, shift }: ReservationsCalendarProps) {
   const [mode, setMode] = useState<Mode>('dia');
   const [anchor, setAnchor] = useState(todayISO());
   const [court, setCourt] = useState(0);
@@ -287,7 +288,7 @@ export default function ReservationsCalendar({ refreshKey, onEdit, onOpenTurno, 
         </div>
       )}
 
-      {detailId && <TurnoDetailModal sessionId={detailId} onClose={() => setDetailId(null)} />}
+      {detailId && <TurnoDetailModal sessionId={detailId} shift={shift} onClose={() => setDetailId(null)} onReopened={() => { setDetailId(null); onOpenTurno(detailId); }} />}
     </div>
   );
 }
