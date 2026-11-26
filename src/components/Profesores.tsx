@@ -80,6 +80,14 @@ export default function Profesores({ shift }: { shift: Shift | null }) {
 
   const totals = useMemo(() => filteredClasses.reduce((a, c) => ({ gross: a.gross + Number(c.gross_amount), commission: a.commission + Number(c.commission_amount), pending: a.pending + (c.settlement_status === 'pendiente' ? Number(c.commission_amount) : 0) }), { gross: 0, commission: 0, pending: 0 }), [filteredClasses]);
 
+  useEffect(() => {
+    setSelected((current) => {
+      const validIds = new Set(filteredClasses.filter((item) => item.settlement_status === 'pendiente').map((item) => item.id));
+      const next = current.filter((id) => validIds.has(id));
+      return next.length === current.length ? current : next;
+    });
+  }, [filteredClasses]);
+
   const saveProfessor = async (e: FormEvent) => {
     e.preventDefault();
     const rate = Number(form.commission_rate);
@@ -119,8 +127,13 @@ export default function Profesores({ shift }: { shift: Shift | null }) {
     if (invalidClass) { setError(`La clase ${invalidClass.product_name} del ${invalidClass.class_date} no está lista para liquidar: estado de cobro ${invalidClass.collection_status}, estado de liquidación ${invalidClass.settlement_status}.`); return; }
     const first = selectedClasses[0];
     if (!first) { setError('No se encontraron las clases seleccionadas. Actualice la pantalla e intente nuevamente.'); return; }
+    const dates = selectedClasses.map((c) => c.class_date).sort();
+    const periodFrom = from || dates[0];
+    const periodTo = to || dates[dates.length - 1];
+    const outsideClass = selectedClasses.find((c) => c.class_date < periodFrom || c.class_date > periodTo);
+    if (outsideClass) { setError(`La clase ${outsideClass.product_name} del ${outsideClass.class_date} está fuera del período ${periodFrom} al ${periodTo}. Quite la clase de la selección o ajuste las fechas del filtro.`); return; }
     setBusy(true); setError('');
-    const { error: rpcError } = await supabase.rpc('generate_professor_settlement', { p_professor_id: first.professor_id, p_period_from: from || first.class_date, p_period_to: to || first.class_date, p_class_ids: selected, p_user: shift?.user_name ?? '' });
+    const { error: rpcError } = await supabase.rpc('generate_professor_settlement', { p_professor_id: first.professor_id, p_period_from: periodFrom, p_period_to: periodTo, p_class_ids: selected, p_user: shift?.user_name ?? '' });
     setBusy(false);
     if (rpcError) {
       console.error('Error generando liquidación de profesor', { message: rpcError.message, details: rpcError.details, hint: rpcError.hint, selected });
