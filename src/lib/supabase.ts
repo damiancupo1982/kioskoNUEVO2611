@@ -76,6 +76,9 @@ export interface ProfessorClass {
   court: number | null;
   class_date: string;
   class_time: string | null;
+  class_end_time: string | null;
+  student_names: string;
+  class_type: string;
   quantity: number;
   gross_amount: number;
   collected_amount: number;

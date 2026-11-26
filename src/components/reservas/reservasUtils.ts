@@ -77,7 +77,7 @@ export type EventType = 'reserva' | 'clase' | 'torneo' | 'mantenimiento';
 export const EVENT_TYPES: EventType[] = ['reserva', 'clase', 'torneo', 'mantenimiento'];
 
 export const EVENT_META: Record<
-  EventType | 'en_juego' | 'jugado',
+  EventType | 'en_juego' | 'jugado' | 'clase_en_juego' | 'clase_jugada',
   { label: string; block: string; chip: string; button: string }
 > = {
   reserva: {
@@ -88,9 +88,9 @@ export const EVENT_META: Record<
   },
   clase: {
     label: 'CLASE',
-    block: 'bg-emerald-100 border-emerald-500 text-emerald-900 hover:bg-emerald-200',
-    chip: 'bg-emerald-600 text-white',
-    button: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+    block: 'bg-violet-100 border-violet-600 text-violet-950 hover:bg-violet-200',
+    chip: 'bg-violet-600 text-white',
+    button: 'bg-violet-600 hover:bg-violet-700 text-white',
   },
   torneo: {
     label: 'TORNEO',
@@ -115,6 +115,18 @@ export const EVENT_META: Record<
     block: 'bg-stone-100 border-stone-400 text-stone-700 hover:bg-stone-200',
     chip: 'bg-stone-500 text-white',
     button: 'bg-stone-500 text-white',
+  },
+  clase_en_juego: {
+    label: 'CLASE · EN JUEGO',
+    block: 'bg-violet-100 border-violet-600 text-violet-950 hover:bg-violet-200',
+    chip: 'bg-violet-600 text-white',
+    button: 'bg-violet-600 hover:bg-violet-700 text-white',
+  },
+  clase_jugada: {
+    label: 'CLASE · DICTADA',
+    block: 'bg-violet-50 border-violet-400 text-violet-900 hover:bg-violet-100',
+    chip: 'bg-violet-500 text-white',
+    button: 'bg-violet-500 text-white',
   },
 };
 

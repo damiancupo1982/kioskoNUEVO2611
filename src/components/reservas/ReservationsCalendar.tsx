@@ -75,15 +75,18 @@ const buildBlocks = (events: CourtReservation[], sessions: CourtSession[]): Agen
     } else {
       endMin = s.closed_at && localDateOf(s.closed_at) === date ? minutesOf(formatClock(s.closed_at)) : LAST_MINUTE;
     }
+    const isClass = s.event_type === 'clase' || linked?.event_type === 'clase';
+    const classProfessor = s.professor_name || linked?.professor || 'Profesor sin registrar';
+    const classStudent = linked?.student || s.players.map((p) => p.name).filter(Boolean).join(' · ') || 'Alumno o grupo sin registrar';
     blocks.push({
       key: s.id,
-      kind: s.status === 'abierta' ? 'en_juego' : 'jugado',
+      kind: isClass ? (s.status === 'abierta' ? 'clase_en_juego' : 'clase_jugada') : (s.status === 'abierta' ? 'en_juego' : 'jugado'),
       court: s.court,
       date,
       startMin,
       endMin: Math.min(Math.max(endMin, startMin + 1), LAST_MINUTE),
-      headline: linked ? playerLabel(linked.titular_lot, linked.titular_name) : playerLabel(s.titular_lot, s.titular_name),
-      detail: s.status === 'abierta' ? `Turno #${s.session_number} en curso` : 'Cancha utilizada',
+      headline: isClass ? classStudent : (linked ? playerLabel(linked.titular_lot, linked.titular_name) : playerLabel(s.titular_lot, s.titular_name)),
+      detail: isClass ? `Profesor: ${classProfessor}` : (s.status === 'abierta' ? `Turno #${s.session_number} en curso` : 'Cancha utilizada'),
       sessionId: s.id,
     });
   }
@@ -141,8 +144,8 @@ export default function ReservationsCalendar({ refreshKey, onEdit, onOpenTurno, 
 
   const handleBlock = (b: AgendaBlock) => {
     if (b.reservation) onEdit(b.reservation);
-    else if (b.kind === 'en_juego' && b.sessionId) onOpenTurno(b.sessionId);
-    else if (b.kind === 'jugado' && b.sessionId) setDetailId(b.sessionId);
+    else if ((b.kind === 'en_juego' || b.kind === 'clase_en_juego') && b.sessionId) onOpenTurno(b.sessionId);
+    else if ((b.kind === 'jugado' || b.kind === 'clase_jugada') && b.sessionId) setDetailId(b.sessionId);
   };
 
   const today = todayISO();
@@ -261,7 +264,7 @@ export default function ReservationsCalendar({ refreshKey, onEdit, onOpenTurno, 
                     >
                       <p className="font-bold flex items-center gap-1">
                         {hhmmOf(b.startMin)}-{hhmmOf(b.endMin)} · C{b.court}
-                        {b.kind === 'jugado' && <Lock size={10} className="opacity-60" />}
+                        {(b.kind === 'jugado' || b.kind === 'clase_jugada') && <Lock size={10} className="opacity-60" />}
                       </p>
                       <p className="font-black tracking-wide">{EVENT_META[b.kind].label}</p>
                       <p className="truncate">{b.headline}</p>

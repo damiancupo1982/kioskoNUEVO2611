@@ -5,7 +5,7 @@ import { EVENT_META, EventType, hhmmOf, minutesOf, nowTimeHHMM, todayISO } from 
 
 export interface AgendaBlock {
   key: string;
-  kind: EventType | 'en_juego' | 'jugado';
+  kind: EventType | 'en_juego' | 'jugado' | 'clase_en_juego' | 'clase_jugada';
   court: number;
   date: string;
   startMin: number;
@@ -107,7 +107,7 @@ export default function AgendaTimeline({ columns, blocks, onBlockClick, onEmptyC
                 .map((b) => {
                   const meta = EVENT_META[b.kind];
                   const blockHeight = Math.max(top(b.endMin) - top(b.startMin), 22);
-                  const readOnly = b.kind === 'jugado';
+                  const readOnly = b.kind === 'jugado' || b.kind === 'clase_jugada';
                   const compact = blockHeight <= 34;
                   return (
                     <div

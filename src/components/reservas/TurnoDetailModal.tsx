@@ -72,14 +72,18 @@ export default function TurnoDetailModal({ sessionId, onClose }: { sessionId: st
       : [{ method: sale.payment_method, amount: Number(sale.total) }]
     : [];
   const responsible = reservation ?? s;
+  const isClass = s?.event_type === 'clase' || reservation?.event_type === 'clase';
+  const classProfessor = s?.professor_name || reservation?.professor || 'Sin registrar';
+  const classStudent = reservation?.student || s?.players.map((p) => p.name).filter(Boolean).join(' · ') || 'Sin registrar';
+  const statusMeta = isClass ? (s?.status === 'abierta' ? EVENT_META.clase_en_juego : EVENT_META.clase_jugada) : EVENT_META.jugado;
 
   return (
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={onClose}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
           <div className="flex items-center gap-3 min-w-0">
-            <span className={`px-2.5 py-1 rounded-lg text-xs font-black tracking-wide ${EVENT_META.jugado.chip}`}>
-              {EVENT_META.jugado.label}
+            <span className={`px-2.5 py-1 rounded-lg text-xs font-black tracking-wide ${statusMeta.chip}`}>
+              {statusMeta.label}
             </span>
             <h3 className="text-lg font-bold text-slate-800 truncate">
               {s ? `Turno #${s.session_number} · ${courtLabel(s.court)}` : 'Detalle del turno'}
@@ -135,6 +139,12 @@ export default function TurnoDetailModal({ sessionId, onClose }: { sessionId: st
                   Reservado de {formatTime(reservation.start_time)} a {formatTime(reservation.end_time)}
                   {reservation.notes && ` · ${reservation.notes}`}
                 </p>
+              )}
+              {isClass && (
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                  <div className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2"><span className="text-xs font-bold uppercase text-violet-700">Profesor</span><p className="font-semibold text-violet-950">{classProfessor}</p></div>
+                  <div className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2"><span className="text-xs font-bold uppercase text-violet-700">Alumno o grupo</span><p className="font-semibold text-violet-950">{classStudent}</p></div>
+                </div>
               )}
             </section>
 
